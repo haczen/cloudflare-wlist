@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router";
 import {
 	CheckIcon,
 	CloseIcon,
@@ -387,6 +388,10 @@ export function ProfileDialog({
 					</div>
 				</form>
 			</div>
+
+			<Link to="/settings/api" className="btn-outline mt-4 min-h-11 w-full">
+				API 管理：密钥与接口文档
+			</Link>
 		</ModalShell>
 	);
 }

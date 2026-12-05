@@ -209,6 +209,7 @@ export async function updateUser(
 
 export async function deleteUser(db: D1Database, id: number): Promise<boolean> {
 	// 不允许删除自己（由调用方保证）；删除用户时级联清理 user_storages
+	await db.prepare("DELETE FROM api_keys WHERE user_id = ?").bind(id).run();
 	await db.prepare("DELETE FROM user_storages WHERE user_id = ?").bind(id).run();
 	const result = await db
 		.prepare("DELETE FROM users WHERE id = ?")

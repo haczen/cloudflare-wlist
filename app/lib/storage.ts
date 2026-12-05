@@ -341,6 +341,15 @@ export async function initDatabase(db: D1Database): Promise<void> {
       created_at TEXT DEFAULT (datetime('now')),
       expires_at TEXT NOT NULL
     )`,
+		`CREATE TABLE IF NOT EXISTS api_keys (
+			id TEXT PRIMARY KEY,
+			user_id INTEGER NOT NULL,
+			name TEXT NOT NULL,
+			key_hash TEXT NOT NULL UNIQUE,
+			created_at TEXT DEFAULT (datetime('now')),
+			expires_at TEXT
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_api_keys_user_id ON api_keys(user_id)`,
 		`CREATE TABLE IF NOT EXISTS users (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       username TEXT NOT NULL UNIQUE,

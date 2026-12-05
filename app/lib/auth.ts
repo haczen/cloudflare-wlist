@@ -1,4 +1,5 @@
 import { getUserById, type User } from "./users";
+import { findApiKey } from "./api-keys";
 
 export type UserRole = "guest" | "user" | "admin";
 
@@ -143,6 +144,31 @@ export async function requireAuth(request: Request, db: D1Database): Promise<{
 	user: User | null;
 	isAdmin: boolean;
 }> {
+	const authorization = request.headers.get("Authorization");
+	if (authorization !== null) {
+		const match = /^Bearer\s+(\S+)$/i.exec(authorization.trim());
+		if (!match) {
+			return { session: null, user: null, isAdmin: false };
+		}
+
+		const apiKey = await findApiKey(db, match[1]);
+		if (!apiKey) {
+			return { session: null, user: null, isAdmin: false };
+		}
+
+		return {
+			session: {
+				id: `api:${apiKey.id}`,
+				userId: apiKey.userId,
+				user: apiKey.user,
+				isAdmin: apiKey.user.role === "admin",
+				expiresAt: new Date(apiKey.expiresAt ?? "9999-12-31T23:59:59.999Z"),
+			},
+			user: apiKey.user,
+			isAdmin: apiKey.user.role === "admin",
+		};
+	}
+
 	const cookieHeader = request.headers.get("Cookie");
 	const sessionId = getSessionIdFromCookie(cookieHeader);
 

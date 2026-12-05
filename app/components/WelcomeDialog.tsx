@@ -5,6 +5,7 @@
  * - 入场动画 keyframes 前缀 wlistwelcome-，适配深色模式
  */
 import { useEffect, useState } from "react";
+import { CloseIcon, FolderIcon, ShareIcon, UploadIcon } from "~/components/icons";
 
 const WELCOMED_KEY = "wlist-welcomed";
 
@@ -37,10 +38,10 @@ function hasWelcomed(): boolean {
 }
 
 /** 三条快速上手提示 */
-const TIPS: { emoji: string; text: string }[] = [
-	{ emoji: "📤", text: "拖拽文件到页面即可上传" },
-	{ emoji: "⚡", text: "下载走直链不限速" },
-	{ emoji: "🗂️", text: "支持多网盘聚合与分享" },
+const TIPS = [
+	{ icon: UploadIcon, title: "上传文件", text: "拖拽文件到页面，或使用上传按钮" },
+	{ icon: FolderIcon, title: "统一管理", text: "在一个页面浏览多个网盘目录" },
+	{ icon: ShareIcon, title: "便捷分享", text: "为文件创建链接，轻松分享给他人" },
 ];
 
 export default function WelcomeDialog({
@@ -78,53 +79,59 @@ export default function WelcomeDialog({
 	if (!mounted || !open) return null;
 
 	return (
-		<div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="欢迎">
+		<div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
 			<style>{STYLE}</style>
 
 			{/* 背景遮罩 */}
 			<div
-				className="wlistwelcome-fade absolute inset-0 bg-zinc-950/50 backdrop-blur-sm"
+				className="wlistwelcome-fade absolute inset-0 bg-zinc-950/45 backdrop-blur-sm"
 				onClick={dismiss}
 				aria-hidden="true"
 			/>
 
 			{/* 卡片 */}
-			<div className="wlistwelcome-pop relative w-full max-w-md overflow-hidden rounded-3xl border border-zinc-200/80 bg-white shadow-2xl dark:border-zinc-700/60 dark:bg-zinc-900">
-				{/* 渐变 hero 带 */}
-				<div className="relative h-28 bg-gradient-to-r from-indigo-300 via-violet-300 to-pink-300 dark:from-indigo-500/70 dark:via-violet-500/70 dark:to-pink-500/70">
-					<div className="absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2">
-						<div className="grid h-14 w-14 place-items-center rounded-full border-4 border-white bg-white text-3xl shadow-md dark:border-zinc-900 dark:bg-zinc-800">
-							✨
+			<div className="wlistwelcome-pop relative max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-2xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-700 dark:bg-zinc-900">
+				<div className="h-1 bg-accent-500" />
+				<div className="flex items-center justify-between border-b border-zinc-200 px-5 py-3.5 dark:border-zinc-800 sm:px-6">
+					<div className="flex min-w-0 items-center gap-3">
+						<img src="/favicon.svg" alt="" className="h-9 w-9 shrink-0" />
+						<div className="min-w-0">
+							<p className="truncate text-sm font-semibold text-zinc-900 dark:text-zinc-100">{siteTitle}</p>
+							<p className="text-xs text-zinc-500 dark:text-zinc-400">文件存储与分享</p>
 						</div>
 					</div>
+					<button type="button" className="btn-ghost min-h-11 min-w-11 !px-0" onClick={dismiss} aria-label="关闭欢迎提示">
+						<CloseIcon className="h-4 w-4" />
+					</button>
 				</div>
 
-				<div className="px-6 pb-6 pt-10">
-					<h2 className="text-center text-xl font-bold text-zinc-900 dark:text-zinc-50">
+				<div className="px-5 pb-5 pt-6 sm:px-6 sm:pb-6 sm:pt-7">
+					<p className="text-xs font-semibold tracking-wide text-accent-700 dark:text-accent-300">欢迎使用</p>
+					<h2 id="welcome-title" className="mt-2 text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
 						欢迎来到 {siteTitle}
 					</h2>
-					<p className="mt-1.5 text-center text-sm text-zinc-500 dark:text-zinc-400">
-						你的文件，温柔安放 ✿
+					<p className="mt-2 text-sm leading-6 text-zinc-600 dark:text-zinc-400">
+						上传、整理和分享文件，从这里轻松开始。
 					</p>
 
 					{/* 公告 */}
 					{announcement !== undefined && announcement !== "" && (
-						<blockquote className="mt-4 rounded-xl border-l-4 border-indigo-300 bg-zinc-100 px-3.5 py-2.5 text-sm leading-relaxed text-zinc-600 dark:border-indigo-500/60 dark:bg-zinc-800/60 dark:text-zinc-300">
+						<blockquote className="mt-5 rounded-xl border border-accent-100 bg-accent-50 px-4 py-3 text-sm leading-relaxed text-zinc-700 dark:border-accent-900 dark:bg-accent-950/60 dark:text-zinc-300">
 							{announcement}
 						</blockquote>
 					)}
 
 					{/* 快速上手 */}
-					<ul className="mt-4 space-y-1.5">
-						{TIPS.map((tip) => (
-							<li
-								key={tip.text}
-								className="flex items-center gap-3 rounded-xl px-2.5 py-2 transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-800/50"
-							>
-								<span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-zinc-100 text-lg shadow-sm dark:bg-zinc-800">
-									{tip.emoji}
+					<ul className="mt-5 divide-y divide-zinc-100 rounded-xl border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+						{TIPS.map(({ icon: Icon, title, text }) => (
+							<li key={title} className="flex items-center gap-3 px-3.5 py-3">
+								<span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent-50 text-accent-700 dark:bg-accent-950 dark:text-accent-300">
+									<Icon className="h-5 w-5" />
 								</span>
-								<span className="text-sm text-zinc-700 dark:text-zinc-300">{tip.text}</span>
+								<span className="min-w-0">
+									<span className="block text-sm font-medium text-zinc-800 dark:text-zinc-200">{title}</span>
+									<span className="mt-0.5 block text-xs leading-5 text-zinc-500 dark:text-zinc-400">{text}</span>
+								</span>
 							</li>
 						))}
 					</ul>
@@ -132,9 +139,9 @@ export default function WelcomeDialog({
 					<button
 						type="button"
 						onClick={dismiss}
-						className="mt-5 w-full rounded-2xl bg-gradient-to-r from-indigo-500 to-pink-500 px-4 py-2.5 text-sm font-semibold text-white shadow-md transition-all duration-200 hover:from-indigo-400 hover:to-pink-400 hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 active:scale-[0.98]"
+						className="btn-primary mt-5 min-h-11 w-full justify-center"
 					>
-						开始使用 🎉
+						进入文件列表
 					</button>
 				</div>
 			</div>

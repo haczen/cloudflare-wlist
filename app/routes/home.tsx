@@ -1,7 +1,7 @@
 import type { Route } from "./+types/home";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { useRevalidator } from "react-router";
+import { Link, useRevalidator } from "react-router";
 import { marked } from "marked";
 import DOMPurify from "dompurify";
 import { requireAuth } from "~/lib/auth";
@@ -152,6 +152,7 @@ import {
 	ChevronRightIcon,
 	CloseIcon,
 	CloudIcon,
+	CodeIcon,
 	DownloadIcon,
 	EyeIcon,
 	FileTypeIcon,
@@ -2904,6 +2905,19 @@ export default function Home({ loaderData }: Route.ComponentProps) {
 						</details>
 					)}
 				</nav>
+				<div className="shrink-0 border-t border-zinc-200 p-3 dark:border-zinc-800">
+					<Link
+						to="/settings/api"
+						className="flex min-h-11 items-center gap-3 rounded-xl border border-accent-200 bg-accent-50 px-3 py-2 text-accent-800 transition-colors hover:bg-accent-100 focus-visible:outline-2 focus-visible:outline-accent-600 dark:border-accent-800 dark:bg-accent-950 dark:text-accent-200 dark:hover:bg-accent-900"
+					>
+						<CodeIcon className="h-5 w-5 shrink-0" />
+						<div className="min-w-0 flex-1">
+							<div className="text-sm font-semibold">API 管理</div>
+							<div className="text-xs opacity-75">密钥管理 · 上传下载接口</div>
+						</div>
+						<ChevronRightIcon className="h-4 w-4 shrink-0" />
+					</Link>
+				</div>
 
 				{/* 底部操作区：主题 + 用户 */}
 				<div className="relative flex items-center gap-1 border-t border-zinc-200 px-3 py-2 dark:border-zinc-800">

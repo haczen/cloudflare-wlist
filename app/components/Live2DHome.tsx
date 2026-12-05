@@ -508,7 +508,6 @@ export default function Live2DHome({
 	useEffect(() => {
 		return () => {
 			window.clearTimeout(phraseTimer.current);
-			appRef.current?.destroy();
 		};
 	}, []);
 
