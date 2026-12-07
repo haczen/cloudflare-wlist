@@ -13,8 +13,28 @@ wrangler.jsonc
 
 # 环境与密钥
 .env
+.env.*
 !.env.example
+!.env.*.example
 *.pem
+*.key
+*.p12
+*.pfx
+.npmrc
+.netrc
+.git-credentials
+secrets/
+backups/
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.sqlite3-*
+*.har
+*.log
+.release/
+coverage/
 
 # E2E 测试脚本（可能含密码，永不提交）
 .e2e-*

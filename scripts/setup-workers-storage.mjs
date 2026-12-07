@@ -40,7 +40,7 @@ async function site(path, init = {}) {
 	const response = await fetch(`${siteUrl}${path}`, { ...init, headers, redirect: "error", signal: AbortSignal.timeout(180000) });
 	if (!response.ok) {
 		await response.body?.cancel();
-		throw new Error(`网站 ${init.method || "GET"} ${path.split("?")[0]} 失败（HTTP ${response.status}）`);
+		throw new Error(`网站 ${init.method || "GET"} 请求失败（HTTP ${response.status}）`);
 	}
 	return response;
 }
@@ -79,15 +79,15 @@ try {
 			bucket: storageWorker, endpoint: storageEndpoint, basePath: "", config: { assetLimit: 20000 },
 			isPublic: false, guestList: false, guestDownload: false, guestUpload: false,
 		})).storage;
-		console.log(`已添加存储：${storage.name}（ID ${storage.id}）`);
-	} else { console.log(`使用已有存储：${storage.name}（ID ${storage.id}）`); }
+		console.log("已添加私有 Workers 存储");
+	} else { console.log("使用已有 Workers 存储"); }
 	const roots = (await (await site("/api/folders")).json()).folders;
 	let folder = roots.find((entry) => entry.storageId === storage.id && entry.mode === "normal");
 	if (!folder) {
 		if (roots.some((entry) => entry.name === folderName)) throw new Error("网站中已有同名目录，请选择其他名称");
 		folder = (await json("/api/folders", { name: folderName, storageId: storage.id, isPublic: false, guestUpload: false, mode: "normal" })).folder;
-		console.log(`已添加私有目录：${folder.name}（ID ${folder.id}）`);
-	} else { console.log(`使用已有目录：${folder.name}（ID ${folder.id}）`); }
+		console.log("已添加私有目录");
+	} else { console.log("使用已有私有目录"); }
 	const prefix = folder.storagePath ? `${folder.storagePath}/` : "";
 	const directPath = `${prefix}.wlist-setup-${randomUUID()}.txt`;
 	const directUrl = fileUrl(storage.id, directPath);
@@ -137,7 +137,7 @@ try {
 	for (const url of temporaryFiles) await site(url, { method: "DELETE" });
 	temporaryFiles.length = 0;
 	pendingUploads.length = 0;
-	const summary = `存储已就绪：${storage.name}（ID ${storage.id}）\n目录：${folder.name}（ID ${folder.id}，私有）\n网站：${siteUrl}\n专用 Worker：${storageEndpoint}\n已通过真实上传、下载、分片、Range、校验、删除及鉴权测试。\n`;
+	const summary = "Workers 存储与私有目录已就绪，请登录网站管理面板查看。\n已通过真实上传、下载、分片、Range、校验、删除及鉴权测试。\n";
 	console.log(summary);
 	if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, summary);
 } finally {

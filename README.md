@@ -11,7 +11,9 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-F6821f?logo=cloudflare&logoColor=white)](https://workers.cloudflare.com/)
 
-一个开源、自托管的私有云盘门户：把散落在各家对象存储和网盘里的文件，聚合成**一棵统一的目录树**，配上用户体系、权限控制、全类型在线预览、直链分享、跨桶聚合上传、免登录传输盘和 **AI 守盘助手**。全部运行在 Cloudflare Workers 免费额度内，**无需服务器**。
+一个开源、自托管的私有云盘门户：把散落在各家对象存储和网盘里的文件，聚合成**一棵统一的目录树**，配上用户体系、目录权限、在线预览、文件分享、跨桶聚合上传和 **AI 守盘助手**。运行在 Cloudflare Workers + D1 上，**无需自行维护服务器**，可从免费额度起步；实际容量、请求与计算成本取决于套餐和存储后端。
+
+**v1.4.0** 新增「API 管理」页面、API 密钥、Workers 静态资源盘和可校验的文件提取脚本，并统一欢迎弹窗与站点主题。查看 [完整更新记录](CHANGELOG.md) 或 [最新 Release](https://github.com/haczen/cloudflare-wlist/releases/latest)。
 
 ```
  ┌────────────────────────── WList ──────────────────────────┐
@@ -22,7 +24,7 @@
  │   （用户只看到目录树 —— 底层挂在哪个盘完全透明）              │
  └──────────┬───────────────┬───────────────┬─────────────────┘
             │               │               │
-      Cloudflare R2    Backblaze B2     OneDrive / Google Drive
+      Cloudflare R2    Workers Assets   OneDrive / Google Drive
         S3/OSS/COS      WebDAV 任意      百度网盘 / 阿里云盘 / Telegram
 ```
 
@@ -30,14 +32,17 @@
 
 - [特色亮点](#特色亮点) · [特性](#特性)
 - [快速部署（约 5 分钟）](#快速部署约-5-分钟) · [持续部署](#持续部署可选) · [移动端客户端](#移动端客户端) · [可选集成](#github-登录可选)（GitHub 登录 / Telegram / S3 配置）
+- [API 与自动化](#api-与自动化) · [Workers 静态资源盘](#workers-静态资源盘) · [安全与备份](#安全与备份)
 - [守盘助手（AI 看板娘）](#守盘助手ai-看板娘)
 - [使用模型](#使用模型) · [常见问题](#常见问题-faq) · [技术栈](#技术栈)
 - [更新日志](#更新日志) · [Star History](#star-history)
 
 ## 特色亮点
 
-- **$0 运行成本**：Workers（每日 10 万请求）+ D1（SQLite）+ 静态资源托管，全在免费额度内；push 到 main 即自动部署（GitHub Actions）
-- **单个大文件不受单盘容量/大小限制**：跨桶切片聚合（聚合盘），1TB 的文件也能平摊到 N 个免费桶里
+- **从免费额度起步**：Workers + D1 + 静态资源托管，push 到 main 即自动部署（GitHub Actions）；大文件处理和高频访问应结合套餐配额评估
+- **大文件跨桶存储**：聚合盘可将文件分片分配到多个桶，文件大小受成员桶剩余容量及平台限制共同约束
+- **网页与 API 共用权限**：「API 管理」提供密钥创建、过期、撤销与调用示例，备份和自动上传脚本可直接使用
+- **无需 R2 的 Workers 静态资源盘**：独立 Worker 保存二进制分片，D1 维护清单，下载支持 Range 与 SHA-256 校验
 - **传输盘 = 临时文件中转站**：不登录、拖进去、拿链接、7 天自动清理 —— 跨设备传大文件的零成本方案
 - **Telegram 也可以是你的云盘**：Bot 收文件转存、上传完成通知、TG 收藏夹当聚合盘成员
 - **桶对用户完全隐形**：授权的最小单位是「虚拟目录」，而不是某个存储后端
@@ -52,6 +57,7 @@
 - WebDAV：坚果云、TeraCloud、任意自建
 - 网盘驱动：OneDrive（含世纪互联）、Google Drive、百度网盘、阿里云盘
 - Telegram：Bot Token + Chat ID 即成一块盘（文件以消息形式存进收藏夹，≤20MB/条）
+- Workers 静态资源：独立 Worker + Static Assets + D1 文件清单；单片最多 20 MiB，支持普通虚拟目录与 API，详见[配置文档](public/workers-assets.md)
 
 **虚拟目录树**（桶对用户完全隐形）
 - 管理员侧边栏「目录」旁的 ＋ 按钮直接新建顶层目录，也可在任意目录下建子目录
@@ -61,7 +67,7 @@
 - 目录可标记「公开」，访客无需登录即可浏览
 - 用户分配到的是**目录**而非桶，浏览 / 下载 / 上传三项权限独立控制
 
-**聚合盘 —— 大文件跨桶切片**（单文件大小不再受限于任何一块盘）
+**聚合盘 —— 大文件跨桶切片**（在多个成员桶之间分配容量）
 - 上传时自动切片、轮询平分到全部成员桶；分片藏在 `.wlistpool/` 隐藏子树，正常浏览不可见
 - 下载时 Worker 顺序拉取分片拼回完整原件，对用户就是普通文件；**支持 HTTP Range**（传输盘视频可拖进度条）
 - 分片大小自适应（默认 256MB，保证单文件 ≤40 片 —— Workers 免费版单请求 50 子请求上限）
@@ -95,7 +101,7 @@
 - 重命名、移动（虚拟目录树视角）、复制直链、批量删除 / 下载、离线下载（URL 转存）
 - 在线新建 / 编辑文本文件（Markdown、代码、JSON…）
 - 预览全家桶：图片（网格缩略图）、视频（时长+拖进度）、音频、PDF、Markdown、代码高亮、Office、ZIP 目录（只拉尾部秒开）、**未知类型内容嗅探**（前 64KB 判定文本/二进制）
-- 下载 / 缩略图 / 媒体预览全部走**签名直链**（客户端直连存储源站，不经 Worker 中转流量）
+- 支持直传的后端可使用签名链接；聚合盘和 Workers 静态资源盘通过 Worker 代理拼接或读取，保留目录鉴权并支持 HTTP Range
 
 **分享**
 - 任意文件 / 目录生成分享链接，支持访问密码、有效期、自定义令牌、二维码
@@ -120,7 +126,39 @@ npm run deploy
 
 fork 后在仓库 Settings → Secrets 配置 `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` / `ADMIN_PASSWORD`，变量 `DATABASE_ID`，push 到 main 即自动部署（`.github/workflows/deploy.yml`）。`wrangler.jsonc` 已 gitignore，CI 从 example 模板生成。
 
-**CI / Release**：所有分支 push / PR 自动跑 typecheck + build（`ci.yml`）；打 `v*` 标签（如 `git tag v1.3.0 && git push --tags`）自动构建并发布 GitHub Release，附自动生成的完整变更说明（`release.yml`）。
+**CI / Release**：所有分支 push / PR 自动跑凭证检查、typecheck、Workers 存储测试与 build（`ci.yml`）。发布时先更新 `package.json`、锁文件和 [CHANGELOG.md](CHANGELOG.md)，再打对应的 `v*` 标签，例如 `git tag v1.4.0 && git push origin v1.4.0`。发布流程会核对标签和版本，使用人工整理的更新说明，附 API 文档、Workers 文档、提取脚本和 SHA-256 校验文件；不上传本机配置、数据库或构建目录。
+
+### API 与自动化
+
+登录站点后点击侧边栏 **API 管理**（`/settings/api`），创建带名称和可选过期时间的密钥。完整密钥只显示一次，服务端仅存哈希；普通用户密钥沿用账号已有目录权限，管理员密钥拥有管理员权限，每个账号最多 20 个，可随时撤销。
+
+```bash
+export WLIST_API_KEY='在 API 管理中创建的密钥'
+curl -H "Authorization: Bearer $WLIST_API_KEY" \
+  'https://wlist.example.com/api/folders'
+```
+
+上传、下载、文件列表、分片上传、目录管理、重命名、移动、删除、分享和聚合盘均可通过网站现有 API 使用，各操作仍遵守目录和管理员权限。接口路径、请求体及完整示例见 **[API 文档](public/api.md)**；站点自身也提供 `/api.md`。密钥请放在本机环境变量或 CI Secrets 中。
+
+### Workers 静态资源盘
+
+在「管理面板 → 存储 → 添加存储」选择 **Workers 静态资源**，填写 Cloudflare Account ID、仅授权目标账户 Workers Scripts 编辑权限的 API Token、新的专用 Worker 名称及 workers.dev 地址，再创建普通虚拟目录。该盘与 WList 主站使用不同 Worker，首次上传会创建并发布存储 Worker。
+
+已配置 GitHub 自动部署的仓库也可在 **Actions → Set up Workers storage → Run workflow** 中填写名称，一次完成私有存储、目录和实际传输验证。它会复用部署 Token，并将其保存为网站存储凭证；管理员密码须与仓库 `ADMIN_PASSWORD` Secret 一致。重复运行会复用匹配的配置。
+
+- 文件按不超过 **20 MiB** 的二进制分片保存到 Static Assets，D1 记录顺序和 SHA-256；无需把文件编码进 JS。
+- 单文件最多 1,024 片，默认分片下最多 **20 GiB**；每个 Worker 的资源数量受套餐和配置限制，**不提供无限存储**。
+- 支持网页、API、Range 下载与断点提取。大分片处理建议主站使用 Workers Paid，免费套餐的 CPU 时间可能不足。
+- 主站必须启用 `global_fetch_strictly_public`，仓库配置模板已包含，已有自定义配置需同步后重新部署。
+- 文件清单与私有网关密钥保存在 D1，必须备份完整数据库；仅导出存储配置无法恢复文件。
+
+配置、容量说明和提取脚本用法见 **[Workers 静态资源盘文档](public/workers-assets.md)**。提取脚本也作为 [Release 附件](https://github.com/haczen/cloudflare-wlist/releases/latest) 提供，使用 Node.js 22 运行，支持 `--resume` 和每片 SHA-256 校验。
+
+### 安全与备份
+
+请使用独立强密码，通过 GitHub Actions Secrets 管理部署凭证；`wrangler.jsonc`、`.env*`、私钥、数据库、备份、HAR 和调试日志均不应提交。发布产物只包含明确列出的公开文件。管理员首次登录后密码保存在 D1，后续只改环境变量不会重置已有账号；修改站内密码后，需要同步自动配置工作流使用的 `ADMIN_PASSWORD` Secret。
+
+WList API 密钥与 Cloudflare API Token 是两类凭证；前者用于文件操作，后者用于发布 Worker。请按用途分别保管。完整安全说明、备份范围和私下报告漏洞的入口见 **[SECURITY.md](SECURITY.md)**。
 
 ### 移动端客户端
 
@@ -232,6 +270,8 @@ app/
 │   ├── webdav-client.ts    # WebDAV
 │   ├── onedrive-client.ts / gdrive-client.ts / baiduyun-client.ts / alicloud-client.ts
 │   ├── telegram-client.ts / telegram-bot.ts   # TG 存储盘 + Bot webhook
+│   ├── workers-assets-client.ts / workers-assets-gateway.ts   # 静态资源盘与私有分片读取
+│   ├── api-keys.ts / api-path.ts   # API 密钥与路径编码
 │   ├── client-factory.ts   # 按配置实例化客户端
 │   ├── folders.ts          # 虚拟目录树 + 权限解析
 │   ├── pool.ts             # 聚合盘：分片规划 / 清单 / 7 天保留清理
@@ -249,7 +289,7 @@ app/
 
 ## 更新日志
 
-见 [Releases](https://github.com/haczen/cloudflare-wlist/releases) —— 每个版本自动生成完整变更说明。
+见 [CHANGELOG.md](CHANGELOG.md) 和 [Releases](https://github.com/haczen/cloudflare-wlist/releases)。当前版本为 **v1.4.0**；发布说明包含功能、修复、升级步骤及已知限制。
 
 ## Star History
 

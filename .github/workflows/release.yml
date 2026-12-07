@@ -1,19 +1,22 @@
 name: Release
 
-# 两种触发：
-# 1) 打 tag（v*）即发布 —— 推荐的正式流程
-# 2) 手动 Run workflow：在 Actions 页面点按钮也能发一版（读 package.json 版本号打 tag）
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   release:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -24,38 +27,35 @@ jobs:
           node-version: 22
           cache: npm
 
+      - name: Check public repository files
+        run: node scripts/check-repository.mjs
+
+      - name: Prepare release notes and public attachments
+        id: ver
+        run: node scripts/prepare-release.mjs
+
       - name: Install dependencies
         run: npm ci
 
       - name: Typecheck
         run: npm run typecheck
 
+      - name: Test Workers storage
+        run: node scripts/test-workers-assets.mjs
+
       - name: Build
         run: npm run build
-
-      - name: Resolve version
-        id: ver
-        shell: bash
-        run: |
-          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
-            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
-          else
-            V=$(node -p "require('./package.json').version")
-            echo "tag=v$V" >> "$GITHUB_OUTPUT"
-          fi
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.ver.outputs.tag }}
-          generate_release_notes: true
-          body: |
-            ## WList ${{ steps.ver.outputs.tag }}
-
-            Cloudflare Workers 上的多网盘聚合存储中心：多后端聚合、跨桶分片、免登录传输盘、AI 守盘助手。
-
-            ### 部署 / 升级
-            见 [README](https://github.com/${{ github.repository }}#快速部署约-5-分钟) —— fork 后配置 Secrets 即可；已部署的 `git pull && npm run deploy`（表结构自动迁移）。
-
-            ### 完整变更
-            以下由 GitHub 自动生成。
+          target_commitish: ${{ github.sha }}
+          name: WList ${{ steps.ver.outputs.tag }}
+          body_path: .release/RELEASE_NOTES.md
+          fail_on_unmatched_files: true
+          files: |
+            .release/api.md
+            .release/workers-assets.md
+            .release/extract-workers-assets.mjs
+            .release/SHA256SUMS.txt

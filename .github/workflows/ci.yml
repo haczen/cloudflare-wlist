@@ -5,6 +5,9 @@ on:
     branches: ["**"]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -16,11 +19,17 @@ jobs:
           node-version: 22
           cache: npm
 
+      - name: Check public repository files
+        run: node scripts/check-repository.mjs
+
       - name: Install dependencies
         run: npm ci
 
       - name: Typecheck
         run: npm run typecheck
+
+      - name: Test Workers storage
+        run: node scripts/test-workers-assets.mjs
 
       - name: Build
         run: npm run build
