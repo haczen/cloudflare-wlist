@@ -18,6 +18,12 @@
 
 已经使用过的存储盘需要保持原 Account ID、Worker 名称和地址；API Token 可以轮换。发现同名 Worker 不属于当前存储时，WList 会拒绝覆盖。
 
+### 使用仓库部署凭证自动配置
+
+如果已配置 GitHub Actions 自动部署所需的 `CLOUDFLARE_ACCOUNT_ID`、`CLOUDFLARE_API_TOKEN`、`ADMIN_PASSWORD`，可在仓库 Actions 中运行 **Set up Workers storage**，填写主站 Worker、专用存储 Worker 和显示名称。工作流会在同一 Cloudflare 账户中添加私有存储及目录，并用临时文件验证上传、分片、下载、Range、SHA-256 和访问权限，完成后删除测试文件。
+
+工作流在 GitHub 内使用现有部署凭证，不会输出 Token；所用 Token 将保存为网站的存储凭证，供之后上传和发布使用。网站当前管理员密码需与仓库 `ADMIN_PASSWORD` 一致。重复运行会复用匹配的存储与目录，不会覆盖其他 Worker 或现有文件。
+
 ## 上传与管理
 
 网页会自动将分片大小限制在 20 MiB，并在同一存储内依次上传。刷新后的续传沿用网站上传任务管理器；多标签页及 API 并发发布由 D1 锁保护，遇到忙碌提示可稍后重试。

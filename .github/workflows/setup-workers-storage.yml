@@ -1,0 +1,50 @@
+name: Set up Workers storage
+
+on:
+  workflow_dispatch:
+    inputs:
+      main_worker:
+        description: WList 主站 Worker 名称
+        required: true
+        default: wlist
+      worker_name:
+        description: 新的专用存储 Worker 名称
+        required: true
+        default: wlist-assets-drive
+      storage_name:
+        description: 存储显示名称
+        required: true
+        default: Workers 存储
+      folder_name:
+        description: 网站中的目录名称
+        required: true
+        default: Workers 文件
+
+permissions:
+  contents: read
+
+concurrency:
+  group: workers-storage-${{ inputs.main_worker }}-${{ inputs.worker_name }}
+  cancel-in-progress: false
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Add storage and verify file transfers
+        run: node scripts/setup-workers-storage.mjs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WLIST_ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          WLIST_MAIN_WORKER: ${{ inputs.main_worker }}
+          WLIST_STORAGE_WORKER: ${{ inputs.worker_name }}
+          WLIST_STORAGE_NAME: ${{ inputs.storage_name }}
+          WLIST_FOLDER_NAME: ${{ inputs.folder_name }}
