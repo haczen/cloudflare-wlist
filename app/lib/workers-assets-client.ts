@@ -378,8 +378,9 @@ export class WorkersAssetsClient {
 			return offset <= end && offset + part.size > start ? [{ path: part.asset_path, start: Math.max(0, start - offset), end: Math.min(part.size - 1, end - offset) }] : [];
 		});
 		const state = await this.state();
-		let cursor = 0;
-		let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
+		const firstBatch = await this.readBatch(state, selected.slice(0, 32));
+		let cursor = 32;
+		let reader: ReadableStreamDefaultReader<Uint8Array> | null = firstBatch.body!.getReader();
 		let canceled = false;
 		const stream = new ReadableStream<Uint8Array>({
 			pull: async (controller) => {

@@ -51,6 +51,7 @@ let failPublish = false;
 let rawMode = false;
 let evictAssets = false;
 let ignoreRange = false;
+let readFailure = false;
 let miniflare;
 let holdUpload;
 let notifyUpload;
@@ -74,7 +75,10 @@ function json(result, status = 200) { return Response.json({ success: true, resu
 globalThis.fetch = async (input, init) => {
 	const request = new Request(input, { ...init, ...(init?.body instanceof ReadableStream ? { duplex: "half" } : {}) });
 	const url = new URL(request.url);
-	if (url.hostname.endsWith(".workers.dev")) return miniflare.dispatchFetch(request.url, { method: request.method, headers: Object.fromEntries(request.headers), body: await request.text() });
+	if (url.hostname.endsWith(".workers.dev")) {
+		if (readFailure && url.pathname === "/read") return new Response("Not found", { status: 404 });
+		return miniflare.dispatchFetch(request.url, { method: request.method, headers: Object.fromEntries(request.headers), body: await request.text() });
+	}
 	assert.equal(url.hostname, "api.cloudflare.com");
 	if (url.pathname.endsWith("/workers/subdomain")) return json({ subdomain: "example" });
 	if (url.pathname.endsWith("/settings")) {
@@ -243,6 +247,9 @@ try {
 	assert.throws(() => validateWorkersAssetsConfig({ ...configuration, accessKeyId: configuration.accountId, secretAccessKey: configuration.apiToken, bucket: "main-website" }), /专用 Worker/);
 	await client.putObject("old.txt", "original", "text/plain");
 	assert.equal(await contents("old.txt"), "original");
+	readFailure = true;
+	await assert.rejects(() => client.getObject("old.txt"), /HTTP 404/, "upstream errors are raised before returning a successful download response");
+	readFailure = false;
 	assert.equal((await miniflare.dispatchFetch("https://example.test/.wlist-assets/private.bin")).status, 401);
 	assert.equal((await miniflare.dispatchFetch("https://example.test/read", { method: "POST", body: "[]", headers: { Authorization: "Bearer incorrect" } })).status, 401);
 	const uploadId = await client.initiateMultipartUpload("dir/new.txt", "text/plain", { size: 10, chunkSize: 4 });

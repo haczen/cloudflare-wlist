@@ -3,6 +3,7 @@
 	"name": "wlist",
 	"main": "./workers/app.ts",
 	"compatibility_date": "2025-04-04",
+	"compatibility_flags": ["global_fetch_strictly_public"],
 	"triggers": {
 		"crons": ["17 3 * * *"]
 	},
