@@ -62,6 +62,8 @@ curl -X PUT \
 
 目录路径必须属于账号可上传的目录。分块上传受所用存储后端及其配置限制。
 
+Workers 静态资源盘直接 PUT 和每个分片最多 20 MiB；初始化分片时必须同时提交真实 `size` 与 `chunkSize`（不超过 `20971520`），同一存储的分片依次上传。`GET /api/files/{storageId}/{path}?action=manifest` 提供分片 SHA-256 清单，供提取脚本验证。空文件可直接 PUT 空请求体，或以 `size: 0` 初始化后用空 `parts` 完成。配置与提取步骤参见 [Workers 静态资源盘](./workers-assets.md)。
+
 ## 文件操作
 
 | 操作 | 请求 |

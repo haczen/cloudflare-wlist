@@ -1,3 +1,6 @@
+import { WORKERS_ASSETS_SCHEMA } from "./workers-assets-schema";
+import { validateWorkersAssetsConfig } from "./workers-assets-client";
+
 export interface Storage {
 	id: number;
 	name: string;
@@ -43,6 +46,7 @@ export const STORAGE_TYPES = [
 	"gdrive",
 	"baiduyun",
 	"alicloud",
+	"workers_assets",
 ] as const;
 
 export type StorageType = (typeof STORAGE_TYPES)[number];
@@ -155,6 +159,7 @@ export async function createStorage(
 	// 统一 trim，防止隐藏空白字符导致签名失败
 	const name = input.name.trim();
 	const type = (input.type || "s3").trim();
+	if (type === "workers_assets") validateWorkersAssetsConfig(input);
 	const endpoint = input.endpoint || "";
 	const region = input.region || "us-east-1";
 	const accessKeyId = input.accessKeyId || "";
@@ -213,6 +218,14 @@ export async function updateStorage(
 	const existing = await getStorageById(db, id);
 	if (!existing) {
 		return null;
+	}
+	if (existing.type === "workers_assets" || input.type === "workers_assets") {
+		if (input.type !== undefined && input.type !== existing.type) throw new Error("不能直接切换 Workers 静态资源盘的存储类型");
+		validateWorkersAssetsConfig({ ...existing, ...input, config: { ...existing.config, ...input.config } });
+		if ((["accessKeyId", "bucket", "endpoint", "basePath"] as const).some((field) => input[field] !== undefined && input[field] !== existing[field])) {
+			const state = await db.prepare("SELECT storage_id FROM wa_state WHERE storage_id = ?").bind(id).first();
+			if (state) throw new Error("已经使用的静态资源盘不能更换账户、Worker 名称或地址，请新增存储盘");
+		}
 	}
 
 	const updates: string[] = [];
@@ -449,6 +462,7 @@ export async function initDatabase(db: D1Database): Promise<void> {
       FOREIGN KEY (storage_id) REFERENCES storages(id) ON DELETE CASCADE
     )`,
 		// 杂项设置（键值对）：如守盘助手的 AI 接入配置。敏感值（API key）只存服务端
+		...WORKERS_ASSETS_SCHEMA,
 		`CREATE TABLE IF NOT EXISTS app_settings (
       key TEXT PRIMARY KEY,
       value TEXT NOT NULL

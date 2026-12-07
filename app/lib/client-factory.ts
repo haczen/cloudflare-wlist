@@ -5,6 +5,7 @@ import { GoogleDriveClient } from "./gdrive-client";
 import { AliyunDriveClient } from "./alicloud-client";
 import { BaiduYunClient } from "./baiduyun-client";
 import { TelegramClient } from "./telegram-storage";
+import { WorkersAssetsClient } from "./workers-assets-client";
 
 export type StorageClient =
 	| S3Client
@@ -13,7 +14,8 @@ export type StorageClient =
 	| GoogleDriveClient
 	| AliyunDriveClient
 	| BaiduYunClient
-	| TelegramClient;
+	| TelegramClient
+	| WorkersAssetsClient;
 
 type StatefulClient = {
 	getStateUpdates: () => {
@@ -45,6 +47,11 @@ export function createClient(
 	storageId?: number
 ): StorageClient {
 	const type = storage.type?.trim().toLowerCase() || "s3";
+	if (type === "workers_assets") {
+		const sid = storageId ?? storage.id;
+		if (!db || sid === undefined) throw new Error("Workers 静态资源盘需要 D1 绑定与存储 ID");
+		return new WorkersAssetsClient({ storageId: sid, db, accountId: storage.accessKeyId, apiToken: storage.secretAccessKey, workerName: storage.bucket, endpoint: storage.endpoint, assetLimit: Number(storage.config?.assetLimit) || 20000 });
+	}
 
 	if (type === "telegram") {
 		const sid = storageId ?? storage.id;

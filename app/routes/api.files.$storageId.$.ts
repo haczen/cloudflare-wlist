@@ -6,6 +6,7 @@ import { getShareByToken, verifySharePassword } from "~/lib/shares";
 import { createClient, withClientState } from "~/lib/client-factory";
 import { getRequestMeta, logAudit } from "~/lib/audit";
 import { getFileType, getMimeType } from "~/lib/file-utils";
+import { WorkersAssetsClient, WORKERS_ASSET_CHUNK_SIZE } from "~/lib/workers-assets-client";
 
 export async function loader({ request, params, context }: Route.LoaderArgs) {
 	const db = context.cloudflare.env.DB;
@@ -96,6 +97,11 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
 	}
 
 	const client = createClient(storage, db, storage.id);
+	if (action === "manifest" && client instanceof WorkersAssetsClient) {
+		if (!canDownload) return Response.json({ error: "没有下载权限" }, { status: 403 });
+		try { return Response.json(await client.fileManifest(path), { headers: { "Cache-Control": "private, no-store" } }); }
+		catch { return Response.json({ error: "文件不存在" }, { status: 404 }); }
+	}
 
 	// 列目录
 	if (action === "list" || (!action && !isInlineImageRequest)) {
@@ -204,6 +210,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
 			const response = await withClientState(client, db, storageId, () =>
 				client.getObject(path, rangeHeader)
 			);
+			if (!response.ok) return new Response(response.body, { status: response.status, headers: response.headers });
 			const contentType =
 				response.headers.get("content-type") ||
 				"application/octet-stream";
@@ -227,6 +234,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
 				"Content-Type": contentType,
 				"Content-Disposition": `${inline ? "inline" : "attachment"}; filename="${encodeURIComponent(fileName)}"`,
 				"Accept-Ranges": "bytes",
+				...(client instanceof WorkersAssetsClient ? { "Cache-Control": "private, no-store" } : {}),
 			};
 			if (contentLength) headers["Content-Length"] = contentLength;
 			if (contentRange) headers["Content-Range"] = contentRange;
@@ -255,7 +263,11 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
 			// thumb=1 → 缩略图加载（高频低价值，跳过审计写库）
 			const disposition = url.searchParams.get("disposition");
 			const isThumb = url.searchParams.get("thumb") === "1";
-			const signedUrl = await withClientState(client, db, storageId, () =>
+			const proxyUrl = new URL(url);
+			proxyUrl.searchParams.set("action", "download");
+			if (disposition === "inline") proxyUrl.searchParams.set("inline", "1");
+			else proxyUrl.searchParams.delete("inline");
+			const signedUrl = client instanceof WorkersAssetsClient ? proxyUrl.toString() : await withClientState(client, db, storageId, () =>
 				client.getSignedUrl(path, 3600, {
 					disposition:
 						disposition === "attachment" || disposition === "inline"
@@ -273,7 +285,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
 					path,
 				});
 			}
-			return Response.json({ url: signedUrl });
+			return Response.json({ url: signedUrl }, { headers: { "Cache-Control": "private, no-store" } });
 		} catch (error) {
 			return Response.json(
 				{
@@ -495,6 +507,7 @@ export async function action({
 				request.headers.get("content-length") || "0",
 				10
 			);
+			if (client instanceof WorkersAssetsClient && contentLength > WORKERS_ASSET_CHUNK_SIZE) return Response.json({ error: "静态资源盘每片最多 20 MiB，请使用分块上传" }, { status: 413 });
 			const etag = await withClientState(client, db, storageId, () =>
 				client.uploadPart(
 					path,
@@ -526,7 +539,7 @@ export async function action({
 				parts?: { partNumber: number; etag: string }[];
 			};
 
-			if (!body.uploadId || !body.parts || body.parts.length === 0) {
+			if (!body.uploadId || !Array.isArray(body.parts) || (body.parts.length === 0 && !(client instanceof WorkersAssetsClient))) {
 				return Response.json(
 					{ error: "uploadId and parts are required" },
 					{ status: 400 }
@@ -961,6 +974,12 @@ export async function action({
 
 			// 大分片流式转发（聚合盘 chunk 的代理回退通道）：
 			// arrayBuffer 会撑爆 Worker 128MB 内存，FixedLengthStream 保证 S3 需要的 Content-Length
+			if (client instanceof WorkersAssetsClient) {
+				if (contentLength > WORKERS_ASSET_CHUNK_SIZE) return Response.json({ error: "静态资源盘每片最多 20 MiB，请使用分块上传" }, { status: 413 });
+				await client.putObject(path, request.body ?? new Response("").body!, contentType);
+				await logAudit(db, { action: "file.upload", userType, ip: meta.ip, userAgent: meta.userAgent, storageId, path, detail: { contentType } });
+				return Response.json({ success: true, path });
+			}
 			if (contentLength > 32 * 1024 * 1024 && request.body) {
 				const fls = new FixedLengthStream(contentLength);
 				void request.body.pipeTo(fls.writable);

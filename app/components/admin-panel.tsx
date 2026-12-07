@@ -67,6 +67,7 @@ export const STORAGE_TYPE_OPTIONS: Array<{
 	{ value: "gdrive", label: "Google Drive", hint: "Google Drive API v3" },
 	{ value: "baiduyun", label: "百度网盘", hint: "百度开放平台" },
 	{ value: "alicloud", label: "阿里云盘", hint: "阿里云盘 OpenAPI" },
+	{ value: "workers_assets", label: "Workers 静态资源", hint: "20 MiB 分片，使用独立 Worker 保存静态资源" },
 ];
 
 const DRIVE_CONFIG_TEMPLATES: Record<string, Record<string, string>> = {
@@ -115,6 +116,7 @@ export function StorageFormDialog({
 			? JSON.stringify(initial.config, null, 2)
 			: "",
 		forcePathStyle: initial?.config?.forcePathStyle === true,
+		assetLimit: String(initial?.config?.assetLimit || 20000),
 		// 桶配额（GB）：存 config.quotaBytes，0/空 = 不限。用于统计弹窗算「剩余空间」
 		quotaGb:
 			initial?.config && typeof initial.config.quotaBytes === "number" &&
@@ -135,7 +137,8 @@ export function StorageFormDialog({
 
 	const isS3 = type === "s3";
 	const isWebdav = type === "webdav" || type === "webdev";
-	const isDrive = !isS3 && !isWebdav;
+	const isWorkersAssets = type === "workers_assets";
+	const isDrive = !isS3 && !isWebdav && !isWorkersAssets;
 
 	const handleSubmit = async (event: React.FormEvent) => {
 		event.preventDefault();
@@ -163,22 +166,24 @@ export function StorageFormDialog({
 			const body: Record<string, any> = {
 				name: form.name,
 				type,
-				endpoint: isDrive ? "" : form.endpoint,
+				endpoint: isDrive ? "" : form.endpoint.trim(),
 				region: isS3 ? form.region || "auto" : "",
 				// 编辑时凭证留空 = 保持原值（updateStorage 只更新传入的字段）
 				accessKeyId:
-					isS3 || isWebdav
+					isS3 || isWebdav || isWorkersAssets
 						? form.accessKeyId || (isEdit ? undefined : "")
 						: "",
 				secretAccessKey:
-					isS3 || isWebdav
+					isS3 || isWebdav || isWorkersAssets
 						? form.secretAccessKey || (isEdit ? undefined : "")
 						: "",
-				bucket: isS3 ? form.bucket : "",
+				bucket: isS3 || isWorkersAssets ? form.bucket.trim() : "",
 				basePath: form.basePath,
 				config:
 					config ||
-					(isS3
+					(isWorkersAssets
+						? { assetLimit: Number(form.assetLimit) }
+						: isS3
 						? { forcePathStyle: form.forcePathStyle }
 						: isDrive
 							? {}
@@ -397,6 +402,37 @@ export function StorageFormDialog({
 					)}
 
 					{/* 网盘扩展配置 */}
+					{isWorkersAssets && (
+						<div className="space-y-3">
+							<p className="rounded-xl border border-accent-200 bg-accent-50 p-3 text-xs leading-6 text-accent-800 dark:border-accent-800 dark:bg-accent-950 dark:text-accent-200">
+								文件按 20 MiB 分片，保存在专用 Worker 的静态资源中。首次上传会创建 Worker；每个分片上传后会发布新版本，速度取决于 Cloudflare。文件清单保存在本站 D1，请同时备份 D1 数据库。
+							</p>
+							<div>
+								<label htmlFor="wa-account-id" className="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400">Cloudflare Account ID</label>
+								<input id="wa-account-id" className="input" value={form.accessKeyId} onChange={(event) => set("accessKeyId", event.target.value.trim())} required maxLength={32} placeholder="32 位账户 ID" autoComplete="off" />
+							</div>
+							<div>
+								<label htmlFor="wa-api-token" className="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400">Cloudflare API Token</label>
+								<input id="wa-api-token" type="password" className="input" value={form.secretAccessKey} onChange={(event) => set("secretAccessKey", event.target.value.trim())} required={!isEdit} placeholder={isEdit ? "留空保持不变" : "具有该账户 Workers Scripts 编辑权限的 Token"} autoComplete="new-password" />
+							</div>
+							<div>
+								<label htmlFor="wa-worker-name" className="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400">专用 Worker 名称</label>
+								<input id="wa-worker-name" className="input" value={form.bucket} onChange={(event) => set("bucket", event.target.value.trim())} required pattern="wlist-assets-[a-z0-9-]{1,40}" placeholder="wlist-assets-my-drive" />
+							</div>
+							<div>
+								<label htmlFor="wa-worker-endpoint" className="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400">专用 Worker 地址</label>
+								<input id="wa-worker-endpoint" type="url" className="input" value={form.endpoint} onChange={(event) => set("endpoint", event.target.value.trim())} required placeholder="https://wlist-assets-my-drive.你的子域.workers.dev" />
+							</div>
+							<div>
+								<label htmlFor="wa-asset-limit" className="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400">资源数量上限</label>
+								<select id="wa-asset-limit" className="input" value={form.assetLimit} onChange={(event) => set("assetLimit", event.target.value)}>
+									<option value="20000">20,000 个（免费套餐）</option>
+									<option value="100000">100,000 个（付费套餐）</option>
+								</select>
+							</div>
+							<p className="text-xs leading-5 text-zinc-500">使用新的专用名称，避免与其他 Worker 共用。已有文件的存储盘请保留原账户和地址；更换 API Token 可直接保存。此存储存在套餐容量及请求配额限制。<a href="/workers-assets.md" target="_blank" rel="noreferrer" className="ml-1 text-accent-600 underline dark:text-accent-300">配置与提取说明</a></p>
+						</div>
+						)}
 					{isDrive && (
 						<div>
 							<label className="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400">

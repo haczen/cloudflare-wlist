@@ -926,12 +926,13 @@ function FileBrowser({
 
 	const doUpload = (entries: EnqueueEntry[], withTg: boolean) => {
 		// R2/S3 分块最小 5MB，最大 5GB，夹紧到安全区间
-		const chunkSize = Math.min(Math.max(chunkSizeMB, 5), 5120) * 1024 * 1024;
+		const chunkSize = Math.min(Math.max(chunkSizeMB, 5), storage.type === "workers_assets" ? 20 : 5120) * 1024 * 1024;
 		const { skipped } = uploadManager.enqueue(entries, {
 			storageId: storage.id,
 			path,
 			chunkSize,
 			multipartSupported: supportsMultipart(storage.type),
+			serialized: storage.type === "workers_assets",
 			// 聚合盘目录：走跨桶分片通道（服务端决定分布）
 			...(folderMode === "pool" && currentFolderId !== null
 				? { pool: { folderId: currentFolderId, includeTg: withTg } }

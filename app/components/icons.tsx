@@ -171,6 +171,13 @@ export const StorageIcon = ({
 }) => {
 	const cls = className ?? "h-4 w-4";
 	switch (type) {
+		case "workers_assets":
+			return (
+				<svg {...svgProps(cls)}>
+					<path d="M7 18H6a4 4 0 0 1-.6-8A6 6 0 0 1 17 7a5.5 5.5 0 0 1 1 11h-1" />
+					<path d="m10 13-2 3 2 3m4-6 2 3-2 3" />
+				</svg>
+			);
 		case "webdav":
 		case "webdev":
 			return (

@@ -38,6 +38,7 @@ export interface UploadTask {
   contentType: string;
   chunkSize: number;
   mode: "single" | "multipart" | "pool";
+  serialized?: boolean;
   status: UploadTaskStatus;
   progress: number;   // 0-100
   loaded: number;     // 已上传字节
@@ -60,6 +61,7 @@ export interface EnqueueOptions {
   path: string;
   chunkSize: number;
   multipartSupported: boolean;
+  serialized?: boolean;
   /** 聚合盘：传入后走跨桶分片通道；includeTg = 本次上传包含 Telegram 盘 */
   pool?: { folderId: number; includeTg?: boolean };
 }
@@ -108,6 +110,7 @@ interface PersistedTask {
   uploadPath: string;
   contentType: string;
   chunkSize: number;
+  serialized?: boolean;
   mode: "single" | "multipart" | "pool";
   status: string;
   uploadId?: string;
@@ -157,16 +160,17 @@ function uploadXhr(
   body: Blob,
   xhrs: Set<XMLHttpRequest>,
   onProgress: (loaded: number) => void,
+  timeoutMs = STALL_TIMEOUT_MS,
 ): Promise<{ etag: string; responseText: string }> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhrs.add(xhr);
     const detach = () => xhrs.delete(xhr);
     let stalled = false;
-    let stallTimer = setTimeout(() => { stalled = true; try { xhr.abort(); } catch { /* ignore */ } }, STALL_TIMEOUT_MS);
+    let stallTimer = setTimeout(() => { stalled = true; try { xhr.abort(); } catch { /* ignore */ } }, timeoutMs);
     const resetStall = () => {
       clearTimeout(stallTimer);
-      stallTimer = setTimeout(() => { stalled = true; try { xhr.abort(); } catch { /* ignore */ } }, STALL_TIMEOUT_MS);
+      stallTimer = setTimeout(() => { stalled = true; try { xhr.abort(); } catch { /* ignore */ } }, timeoutMs);
     };
 
     xhr.upload.onprogress = (event) => {
@@ -379,6 +383,7 @@ class UploadManager {
         uploadPath: pt.uploadPath,
         contentType: pt.contentType,
         chunkSize: pt.chunkSize,
+        serialized: pt.serialized,
         mode: pt.mode,
         status: pt.status as UploadTaskStatus,
         progress: pt.status === "done" ? 100 : Math.min(99, Math.round((loaded / pt.size) * 100)),
@@ -504,6 +509,7 @@ class UploadManager {
       uploadPath: m.uploadPath,
       contentType: m.contentType,
       chunkSize: m.chunkSize,
+      serialized: m.serialized,
       mode: m.mode,
       status: m.status === "remote" || m.status === "checking" ? "uploading" : m.status,
       uploadId: t.uploadId,
@@ -585,12 +591,13 @@ class UploadManager {
           dirPath: opts.path, uploadPath,
           contentType: file.type || "application/octet-stream",
           chunkSize: opts.chunkSize, mode, status: "queued",
+          serialized: opts.serialized,
           progress: 0, loaded: 0, speed: 0, currentPart: 0, totalParts,
           addedAt: Date.now(), hasHandle: !!entry.handle,
         },
         file, handle: entry.handle ?? null,
         xhrs: new Set(), partProgress: {}, samples: [], ctrl: { paused: false, canceled: false },
-        useDirectUpload: true,
+        useDirectUpload: !opts.serialized,
         ...(opts.pool
           ? {
               poolFolderId: opts.pool.folderId,
@@ -749,6 +756,7 @@ class UploadManager {
     while (!this.unloading && this.activeCount < MAX_ACTIVE_FILES) {
       let next: InternalTask | null = null;
       for (const t of this.tasks.values()) {
+        if (t.meta.serialized && [...this.tasks.values()].some((active) => active.meta.status === "uploading" && active.meta.storageId === t.meta.storageId)) continue;
         if (t.meta.status === "queued" && t.file) { next = t; break; }
       }
       if (!next) break;
@@ -1063,7 +1071,7 @@ class UploadManager {
           m.progress = m.size > 0 ? Math.min(99, Math.round((loaded / m.size) * 100)) : 100;
           this.pushSample(t, loaded);
           this.notify();
-        });
+        }, m.serialized ? 180_000 : STALL_TIMEOUT_MS);
         m.error = undefined;
         return;
       } catch (err) {
@@ -1095,7 +1103,7 @@ class UploadManager {
       }
       t.uploadId = ((await initRes.json()) as { uploadId: string }).uploadId;
       t.completedParts = [];
-      t.useDirectUpload = true;
+      t.useDirectUpload = !m.serialized;
       this.persistNow();
     }
     t.completedParts ??= [];
@@ -1150,7 +1158,7 @@ class UploadManager {
           const res = await uploadXhr(url, chunk, t.xhrs, (loaded) => {
             t.partProgress[item.partNumber] = loaded;
             this.updateMultipartProgress(t);
-          });
+          }, m.serialized ? 180_000 : STALL_TIMEOUT_MS);
           let etag = res.etag;
           if (!etag) { try { etag = (JSON.parse(res.responseText) as { etag?: string }).etag ?? ""; } catch { /* ignore */ } }
           if (!etag) throw new Error(`分片 ${item.partNumber} 未返回 ETag`);
@@ -1181,7 +1189,7 @@ class UploadManager {
       }
     };
 
-    const concurrency = Math.min(t.useDirectUpload ? DIRECT_PART_CONCURRENCY : PROXY_PART_CONCURRENCY, queue.length);
+    const concurrency = Math.min(m.serialized ? 1 : t.useDirectUpload ? DIRECT_PART_CONCURRENCY : PROXY_PART_CONCURRENCY, queue.length);
     await Promise.all(Array.from({ length: concurrency }, () => worker()));
 
     // 合并（按分片号排序）

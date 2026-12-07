@@ -42,6 +42,7 @@ const endpoints = [
 	["GET", "/api/files/{storageId}/{path}?action=list", "文件列表", "目录浏览权限"],
 	["PUT", "/api/files/{storageId}/{path}", "上传文件", "目录上传权限"],
 	["GET", "/api/files/{storageId}/{path}?action=download", "下载文件 / Range 续传", "目录下载权限"],
+	["GET", "/api/files/{storageId}/{path}?action=manifest", "Workers 静态资源盘分片清单", "目录下载权限"],
 	["POST", "/api/files/{storageId}/{path}?action=rename", "重命名文件", "管理员"],
 	["POST", "/api/files/{storageId}/{path}?action=move", "移动文件", "管理员"],
 	["DELETE", "/api/files/{storageId}/{path}", "删除文件", "管理员"],
@@ -237,6 +238,7 @@ export default function ApiSettings({ loaderData }: Route.ComponentProps) {
 						<pre className="mt-3 overflow-x-auto whitespace-pre-wrap break-all rounded-xl bg-zinc-100 p-4 text-xs leading-6 dark:bg-zinc-800"><code>{examples[sample]}</code></pre>
 						<button type="button" className="btn-outline mt-3 min-h-11" onClick={() => void copyText(examples[sample], "示例已复制")}>复制示例</button>
 						<p className="mt-4 text-xs leading-6 text-zinc-500">将 YOUR_API_KEY 替换为刚创建的密钥。Windows PowerShell 请使用 curl.exe。上传需具有对应目录权限；大文件使用文档中的分块上传流程。</p>
+						<p className="mt-2 text-xs leading-6 text-zinc-500">Workers 静态资源盘支持相同的文件接口，单片最多 20 MiB。<a href="/workers-assets.md" target="_blank" rel="noreferrer" className="text-accent-600 underline dark:text-accent-300">查看配置与文件提取说明</a></p>
 					</section>
 				</div>
 				<section className="min-w-0 rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900 sm:p-6">
