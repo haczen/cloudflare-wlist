@@ -9,6 +9,7 @@ import { apiFileUrl } from "~/lib/api-path";
 import { toPublicUser } from "~/lib/users";
 import { ConfirmDialog, LoginDialog } from "~/components/dialogs";
 import { CodeIcon, HomeIcon, SpinnerIcon, TrashIcon } from "~/components/icons";
+import { DocDialog } from "~/components/DocDialog";
 
 export function meta({ data: loaderData }: Route.MetaArgs) {
 	return [{ title: `API 管理 - ${loaderData?.siteTitle || "WList"}` }];
@@ -66,6 +67,7 @@ export default function ApiSettings({ loaderData }: Route.ComponentProps) {
 	const [notice, setNotice] = useState("");
 	const [selectedFolderId, setSelectedFolderId] = useState("");
 	const [sample, setSample] = useState("list");
+	const [openDoc, setOpenDoc] = useState<"api.md" | "workers-assets.md" | null>(null);
 	const folder = folders.find((entry) => String(entry.id) === selectedFolderId) || folders[0];
 	const filePath = [folder?.storagePath, "example.txt"].filter(Boolean).join("/");
 	const fileUrl = `${baseUrl}${apiFileUrl(folder?.storageId ?? 1, filePath)}`;
@@ -157,7 +159,7 @@ export default function ApiSettings({ loaderData }: Route.ComponentProps) {
 							通过脚本或其他应用浏览目录、上传下载文件和管理分享。
 						</p>
 					</div>
-					<a href="/api.md" target="_blank" rel="noreferrer" className="btn-outline min-h-11">完整接口文档</a>
+					<button type="button" onClick={() => setOpenDoc("api.md")} className="btn-outline min-h-11">完整接口文档</button>
 				</div>
 				{error && <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">{error}</p>}
 				{notice && <p role="status" className="rounded-xl bg-accent-50 p-4 text-sm text-accent-800 dark:bg-accent-950 dark:text-accent-200">{notice}</p>}
@@ -238,7 +240,7 @@ export default function ApiSettings({ loaderData }: Route.ComponentProps) {
 						<pre className="mt-3 overflow-x-auto whitespace-pre-wrap break-all rounded-xl bg-zinc-100 p-4 text-xs leading-6 dark:bg-zinc-800"><code>{examples[sample]}</code></pre>
 						<button type="button" className="btn-outline mt-3 min-h-11" onClick={() => void copyText(examples[sample], "示例已复制")}>复制示例</button>
 						<p className="mt-4 text-xs leading-6 text-zinc-500">将 YOUR_API_KEY 替换为刚创建的密钥。Windows PowerShell 请使用 curl.exe。上传需具有对应目录权限；大文件使用文档中的分块上传流程。</p>
-						<p className="mt-2 text-xs leading-6 text-zinc-500">Workers 静态资源盘支持相同的文件接口，单片最多 20 MiB。<a href="/workers-assets.md" target="_blank" rel="noreferrer" className="text-accent-600 underline dark:text-accent-300">查看配置与文件提取说明</a></p>
+						<p className="mt-2 text-xs leading-6 text-zinc-500">Workers 静态资源盘支持相同的文件接口，单片最多 20 MiB。<button type="button" onClick={() => setOpenDoc("workers-assets.md")} className="text-accent-600 underline dark:text-accent-300">查看配置与文件提取说明</button></p>
 					</section>
 				</div>
 				<section className="min-w-0 rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900 sm:p-6">
@@ -257,6 +259,7 @@ export default function ApiSettings({ loaderData }: Route.ComponentProps) {
 				</section>
 			</main>
 			{showLogin && <LoginDialog onSuccess={() => { void revalidator.revalidate(); }} onClose={() => setShowLogin(false)} />}
+			{openDoc && <DocDialog doc={openDoc} onClose={() => setOpenDoc(null)} />}
 			{revoking && <ConfirmDialog title="撤销 API 密钥" message={`撤销「${revoking.name}」后，使用该密钥的脚本将无法继续访问。`} confirmText="撤销密钥" danger onConfirm={revokeKey} onClose={() => setRevoking(null)} />}
 		</div>
 	);

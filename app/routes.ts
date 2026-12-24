@@ -18,5 +18,7 @@ export default [
 	route("api/auth/github", "routes/api.auth.github.ts"),
 	route("api/auth/github/callback", "routes/api.auth.github.callback.ts"),
 	route("share", "routes/share.tsx"),
+	route("api.md", "routes/api.md.ts"),
+	route("workers-assets.md", "routes/workers-assets.md.ts"),
 	route("dav/:storageId/*", "routes/dav.$storageId.$.ts"),
 ] satisfies RouteConfig;

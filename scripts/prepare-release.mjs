@@ -16,8 +16,8 @@ const notes = section.split("\n").slice(1).join("\n").trim().replace(/\]\((publi
 const directory = resolve(".release");
 await mkdir(directory, { recursive: true });
 const assets = [
-	["public/api.md", "api.md"],
-	["public/workers-assets.md", "workers-assets.md"],
+	["docs/api.md", "api.md"],
+	["docs/workers-assets.md", "workers-assets.md"],
 	["scripts/extract-workers-assets.mjs", "extract-workers-assets.mjs"],
 ];
 const checksums = [];

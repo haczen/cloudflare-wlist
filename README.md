@@ -57,7 +57,7 @@
 - WebDAV：坚果云、TeraCloud、任意自建
 - 网盘驱动：OneDrive（含世纪互联）、Google Drive、百度网盘、阿里云盘
 - Telegram：Bot Token + Chat ID 即成一块盘（文件以消息形式存进收藏夹，≤20MB/条）
-- Workers 静态资源：独立 Worker + Static Assets + D1 文件清单；单片最多 20 MiB，支持普通虚拟目录与 API，详见[配置文档](public/workers-assets.md)
+- Workers 静态资源：独立 Worker + Static Assets + D1 文件清单；单片最多 20 MiB，支持普通虚拟目录与 API，详见[配置文档](docs/workers-assets.md)
 
 **虚拟目录树**（桶对用户完全隐形）
 - 管理员侧边栏「目录」旁的 ＋ 按钮直接新建顶层目录，也可在任意目录下建子目录
@@ -138,7 +138,7 @@ curl -H "Authorization: Bearer $WLIST_API_KEY" \
   'https://wlist.example.com/api/folders'
 ```
 
-上传、下载、文件列表、分片上传、目录管理、重命名、移动、删除、分享和聚合盘均可通过网站现有 API 使用，各操作仍遵守目录和管理员权限。接口路径、请求体及完整示例见 **[API 文档](public/api.md)**；站点自身也提供 `/api.md`。密钥请放在本机环境变量或 CI Secrets 中。
+上传、下载、文件列表、分片上传、目录管理、重命名、移动、删除、分享和聚合盘均可通过网站现有 API 使用，各操作仍遵守目录和管理员权限。接口路径、请求体及完整示例见 **[API 文档](docs/api.md)**；站点自身也提供 `/api.md`。密钥请放在本机环境变量或 CI Secrets 中。
 
 ### Workers 静态资源盘
 
@@ -152,7 +152,7 @@ curl -H "Authorization: Bearer $WLIST_API_KEY" \
 - 主站必须启用 `global_fetch_strictly_public`，仓库配置模板已包含，已有自定义配置需同步后重新部署。
 - 文件清单与私有网关密钥保存在 D1，必须备份完整数据库；仅导出存储配置无法恢复文件。
 
-配置、容量说明和提取脚本用法见 **[Workers 静态资源盘文档](public/workers-assets.md)**。提取脚本也作为 [Release 附件](https://github.com/haczen/cloudflare-wlist/releases/latest) 提供，使用 Node.js 22 运行，支持 `--resume` 和每片 SHA-256 校验。
+配置、容量说明和提取脚本用法见 **[Workers 静态资源盘文档](docs/workers-assets.md)**。提取脚本也作为 [Release 附件](https://github.com/haczen/cloudflare-wlist/releases/latest) 提供，使用 Node.js 22 运行，支持 `--resume` 和每片 SHA-256 校验。
 
 ### 安全与备份
 

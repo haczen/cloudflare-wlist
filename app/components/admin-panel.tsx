@@ -13,6 +13,7 @@ import {
 	TrashIcon,
 	UploadIcon,
 } from "~/components/icons";
+import { DocDialog } from "~/components/DocDialog";
 
 // ---------- 类型 ----------
 
@@ -130,7 +131,7 @@ export function StorageFormDialog({
 	});
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
-
+	const [showWorkersDoc, setShowWorkersDoc] = useState(false);
 	const set = (key: keyof typeof form, value: any) => {
 		setForm((prev) => ({ ...prev, [key]: value }));
 	};
@@ -430,7 +431,7 @@ export function StorageFormDialog({
 									<option value="100000">100,000 个（付费套餐）</option>
 								</select>
 							</div>
-							<p className="text-xs leading-5 text-zinc-500">使用新的专用名称，避免与其他 Worker 共用。已有文件的存储盘请保留原账户和地址；更换 API Token 可直接保存。此存储存在套餐容量及请求配额限制。<a href="/workers-assets.md" target="_blank" rel="noreferrer" className="ml-1 text-accent-600 underline dark:text-accent-300">配置与提取说明</a></p>
+							<p className="text-xs leading-5 text-zinc-500">使用新的专用名称，避免与其他 Worker 共用。已有文件的存储盘请保留原账户和地址；更换 API Token 可直接保存。此存储存在套餐容量及请求配额限制。<button type="button" onClick={() => setShowWorkersDoc(true)} className="ml-1 text-accent-600 underline dark:text-accent-300">配置与提取说明</button></p>
 						</div>
 						)}
 					{isDrive && (
@@ -527,6 +528,7 @@ export function StorageFormDialog({
 					</div>
 				</form>
 			</div>
+			{showWorkersDoc && <DocDialog doc="workers-assets.md" onClose={() => setShowWorkersDoc(false)} />}
 		</div>
 	);
 }
